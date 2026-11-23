@@ -9,27 +9,29 @@ export class EnvService {
   constructor(
     private readonly configService: ConfigService<ValidatedEnvironment, true>,
   ) {}
-  get opaqueTokenHmacKeyPath(): string {
-    return this.get(ConfigKey.OpaqueTokenHmacKeyPath);
-  }
+
   get appMode(): AppMode {
     return this.get(ConfigKey.NodeEnv);
-  }
-
-  get appPort(): number {
-    return this.get(ConfigKey.AppPort);
   }
 
   get appName(): string {
     return this.get(ConfigKey.AppName);
   }
 
+  get appPort(): number {
+    return this.get(ConfigKey.AppPort);
+  }
+
   get appBaseUrl(): string {
     return this.get(ConfigKey.AppBaseUrl);
   }
 
-  get appCorsOrigin(): string {
+  get corsOrigins(): string[] {
     return this.get(ConfigKey.AppCorsOrigin);
+  }
+
+  get appCorsOrigin(): string {
+    return this.corsOrigins.join(',');
   }
 
   get appTrustProxy(): boolean {
@@ -64,9 +66,6 @@ export class EnvService {
     return this.get(ConfigKey.SwaggerPath);
   }
 
-  get isProduction(): boolean {
-    return this.appMode === AppMode.Prod;
-  }
   get databaseType(): DatabaseType {
     return this.get(ConfigKey.DbType);
   }
@@ -106,14 +105,68 @@ export class EnvService {
   get databaseSchema(): string {
     return this.get(ConfigKey.DbSchema);
   }
-  get isTest(): boolean {
-    return this.appMode === AppMode.Test;
+
+  get passwordMinLength(): number {
+    return this.get(ConfigKey.AuthPasswordMinLength);
   }
 
-  get<T extends keyof ValidatedEnvironment>(key: T): ValidatedEnvironment[T] {
-    return this.configService.getOrThrow(key, { infer: true });
+  get passwordMaxLength(): number {
+    return this.get(ConfigKey.AuthPasswordMaxLength);
   }
 
+  get passwordArgon2MemoryCost(): number {
+    return this.get(ConfigKey.AuthPasswordArgon2MemoryCost);
+  }
+
+  get passwordArgon2TimeCost(): number {
+    return this.get(ConfigKey.AuthPasswordArgon2TimeCost);
+  }
+
+  get passwordArgon2Parallelism(): number {
+    return this.get(ConfigKey.AuthPasswordArgon2Parallelism);
+  }
+
+  get passwordMaxAttempts(): number {
+    return this.get(ConfigKey.AuthPasswordMaxAttempts);
+  }
+
+  get passwordLockoutSeconds(): number {
+    return this.get(ConfigKey.AuthPasswordLockoutSeconds);
+  }
+
+  get accessTokenTtlSeconds(): number {
+    return this.get(ConfigKey.AuthAccessTokenTtlSeconds);
+  }
+
+  get refreshTokenTtlSeconds(): number {
+    return this.get(ConfigKey.AuthRefreshTokenTtlSeconds);
+  }
+
+  get sessionAbsoluteTtlSeconds(): number {
+    return this.get(ConfigKey.AuthSessionAbsoluteTtlSeconds);
+  }
+
+  get refreshTokenPepper(): string {
+    return this.get(ConfigKey.AuthRefreshTokenPepper);
+  }
+
+  get jwtActiveKid(): string {
+    return this.get(ConfigKey.AuthJwtActiveKid);
+  }
+
+  get jwtPrivateKeyBase64(): string {
+    return this.get(ConfigKey.AuthJwtPrivateKeyBase64);
+  }
+
+  get jwtPublicKeysJson(): string {
+    return this.get(ConfigKey.AuthJwtPublicKeysJson);
+  }
+
+  get testRefreshFailurePoint(): string {
+    return this.get(ConfigKey.AuthTestRefreshFailurePoint);
+  }
+
+  // Compatibilite avec les services JWT actuels
   get jwtIssuer(): string {
     return this.get(ConfigKey.JwtIssuer);
   }
@@ -128,5 +181,21 @@ export class EnvService {
 
   get jwtPublicKeyPath(): string {
     return this.get(ConfigKey.JwtPublicKeyPath);
+  }
+
+  get opaqueTokenHmacKeyPath(): string {
+    return this.get(ConfigKey.OpaqueTokenHmacKeyPath);
+  }
+
+  get isProduction(): boolean {
+    return this.appMode === AppMode.Prod;
+  }
+
+  get isTest(): boolean {
+    return this.appMode === AppMode.Test;
+  }
+
+  get<T extends keyof ValidatedEnvironment>(key: T): ValidatedEnvironment[T] {
+    return this.configService.getOrThrow(key, { infer: true });
   }
 }
