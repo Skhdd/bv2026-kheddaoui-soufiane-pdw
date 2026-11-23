@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import type { Request, Response } from 'express';
 
@@ -29,10 +30,21 @@ import {
 } from './security';
 
 class RegisterAuthDto {
+  @ApiProperty({
+    example: 'test@example.com',
+    format: 'email',
+    maxLength: 320,
+  })
   @IsEmail()
   @MaxLength(320)
   email!: string;
 
+  @ApiProperty({
+    format: 'password',
+    writeOnly: true,
+    minLength: 15,
+    maxLength: 128,
+  })
   @IsString()
   @MinLength(15)
   @MaxLength(128)
@@ -40,10 +52,21 @@ class RegisterAuthDto {
 }
 
 class LoginAuthDto {
+  @ApiProperty({
+    example: 'test@example.com',
+    format: 'email',
+    maxLength: 320,
+  })
   @IsEmail()
   @MaxLength(320)
   email!: string;
 
+  @ApiProperty({
+    format: 'password',
+    writeOnly: true,
+    minLength: 1,
+    maxLength: 128,
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(128)
@@ -62,7 +85,6 @@ export class AuthController {
     private readonly opaqueTokens: OpaqueTokenService,
   ) {}
 
-  // on recupere un cookie
   private readCookie(request: Request, name: string): string | undefined {
     const cookies: unknown = request.cookies;
 
@@ -75,13 +97,11 @@ export class AuthController {
     return typeof value === 'string' ? value : undefined;
   }
 
-  // inscription
   @Post('register')
   register(@Body() body: RegisterAuthDto): Promise<{ accountId: string }> {
     return this.credentials.register(body.email, body.password);
   }
 
-  // connexion
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
@@ -96,7 +116,6 @@ export class AuthController {
     return { accessToken: result.accessToken };
   }
 
-  // renouvellement du token
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
@@ -129,7 +148,6 @@ export class AuthController {
     return { accessToken };
   }
 
-  // deconnexion
   @Post('logout')
   @UseGuards(AuthAccessGuard)
   @HttpCode(HttpStatus.NO_CONTENT)

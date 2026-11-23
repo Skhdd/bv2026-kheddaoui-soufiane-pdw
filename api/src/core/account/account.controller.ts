@@ -1,14 +1,11 @@
-import { Controller, Get, Param, Post } from '@nestjs/common';
-import {
-  ApiBadRequestResponse,
-  ApiCreatedResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiTags,
-} from '@nestjs/swagger';
+import { Controller, Get, HttpStatus, Param, Post } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 
+import {
+  ApiCodeResponse,
+  ApiEnvelopeResponse,
+  ApiErrorEnvelopeResponse,
+} from '@common/api';
 import { ParseUlidPipe } from '@common/database';
 
 import { AccountService } from './account.service';
@@ -21,13 +18,12 @@ export class AccountController {
 
   @Post()
   @ApiOperation({ summary: 'Créer un compte' })
-  @ApiCreatedResponse({
-    description: 'compte créé',
-    type: AccountResponseDto,
+  @ApiEnvelopeResponse(AccountResponseDto, {
+    status: HttpStatus.CREATED,
+    code: ApiCodeResponse.CommonSuccess,
+    description: 'Compte créé',
   })
   async create(): Promise<AccountResponseDto> {
-    // création du compte en base
-
     const account = await this.accountService.create();
 
     return AccountResponseDto.fromEntity(account);
@@ -37,17 +33,22 @@ export class AccountController {
   @ApiOperation({ summary: 'Récupérer un compte' })
   @ApiParam({
     name: 'id',
-    description: 'identifiant ulid du compte',
+    description: 'Identifiant ULID du compte',
   })
-  @ApiOkResponse({
-    description: 'compte trouvé',
-    type: AccountResponseDto,
+  @ApiEnvelopeResponse(AccountResponseDto, {
+    status: HttpStatus.OK,
+    code: ApiCodeResponse.CommonSuccess,
+    description: 'Compte trouvé',
   })
-  @ApiBadRequestResponse({
-    description: 'identifiant invalide',
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.BAD_REQUEST,
+    code: ApiCodeResponse.CommonError,
+    description: 'Identifiant invalide',
   })
-  @ApiNotFoundResponse({
-    description: 'compte introuvable',
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.NOT_FOUND,
+    code: ApiCodeResponse.CommonError,
+    description: 'Compte introuvable',
   })
   async findOne(
     @Param('id', ParseUlidPipe) id: string,

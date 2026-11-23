@@ -15,9 +15,20 @@ export const setupSwagger = (
     .setTitle(envService.swaggerTitle)
     .setDescription(envService.swaggerDescription)
     .setVersion(envService.swaggerVersion)
+    .addCookieAuth(
+      'refresh_token',
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        description: 'Cookie de renouvellement de session',
+      },
+      'refresh-cookie',
+    )
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
 
-  SwaggerModule.setup(envService.swaggerPath, app, document);
+  SwaggerModule.setup(envService.swaggerPath, app, document, {
+    jsonDocumentUrl: `${envService.swaggerPath}/openapi.json`,
+  });
 };

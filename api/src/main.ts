@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
@@ -19,6 +19,13 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const envService = app.get(EnvService);
+
+  app.setGlobalPrefix(envService.appBaseUrl, {
+    exclude: [
+      { path: 'health/live', method: RequestMethod.GET },
+      { path: 'health/ready', method: RequestMethod.GET },
+    ],
+  });
 
   setupSwagger(app, envService);
 
