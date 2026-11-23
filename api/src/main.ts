@@ -1,22 +1,25 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
+import { Logger } from 'nestjs-pino';
+
 import { setupSwagger, ValidationException } from '@common/api';
 import { EnvService } from '@common/config';
+import { AppLogger } from '@common/logging';
 import { AppModule } from '@root/app.module';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule.register(), {
     bufferLogs: true,
   });
+
   app.use(cookieParser());
   app.useLogger(app.get(Logger));
   app.flushLogs();
-
   app.enableShutdownHooks();
 
   const envService = app.get(EnvService);
+
   setupSwagger(app, envService);
 
   app.useGlobalPipes(
@@ -34,6 +37,13 @@ async function bootstrap(): Promise<void> {
   );
 
   await app.listen(envService.appPort);
+
+  const appLogger = await app.resolve(AppLogger);
+  appLogger.setContext('Bootstrap');
+  appLogger.application({
+    event: 'application.started',
+    port: envService.appPort,
+  });
 }
 
 void bootstrap();
