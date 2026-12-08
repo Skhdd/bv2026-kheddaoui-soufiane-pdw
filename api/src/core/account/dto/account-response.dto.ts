@@ -9,27 +9,18 @@ export class AccountResponseDto {
   @ApiProperty({ enum: AccountStatus })
   status!: AccountStatus;
 
-  @ApiProperty({ nullable: true })
-  anonymizedAt!: Date | null;
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
 
-  @ApiProperty()
-  createdAt!: Date;
-
-  @ApiProperty()
-  updatedAt!: Date;
-
-  @ApiProperty()
-  version!: number;
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 
   static fromEntity(account: AccountEntity): AccountResponseDto {
-    // on renvoie juste les infos utile du compte
     return {
       id: account.id,
       status: account.status,
-      anonymizedAt: account.anonymizedAt,
-      createdAt: account.createdAt,
-      updatedAt: account.updatedAt,
-      version: account.version,
+      createdAt: account.createdAt.toISOString(),
+      updatedAt: account.updatedAt.toISOString(),
     };
   }
 }
