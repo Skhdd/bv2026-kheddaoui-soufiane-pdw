@@ -1,14 +1,14 @@
-import { Controller, Get, Header, HttpStatus, Req } from '@nestjs/common';
+import { Controller, Get, Header, HttpStatus } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
 import {
   ApiCodeResponse,
   ApiEnvelopeResponse,
   ApiErrorEnvelopeResponse,
-  ApiException,
   ApiSuccessCode,
 } from '@common/api';
-import type { AuthenticatedRequest } from '@core/auth/auth-access.guard';
+import { CurrentAuth } from '@core/auth/current-auth.decorator';
+import type { AccessTokenClaims } from '@core/auth/security/token-crypto.service';
 
 import { AccountService } from './account.service';
 import { AccountResponseDto } from './dto';
@@ -33,15 +33,10 @@ export class AccountController {
     status: HttpStatus.NOT_FOUND,
     code: ApiCodeResponse.AccountNotFound,
   })
-  async me(@Req() request: AuthenticatedRequest): Promise<AccountResponseDto> {
-    if (!request.auth) {
-      throw new ApiException({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        code: ApiCodeResponse.AuthUnauthorized,
-      });
-    }
-
-    const account = await this.accountService.findById(request.auth.accountId);
+  async me(
+    @CurrentAuth() auth: AccessTokenClaims,
+  ): Promise<AccountResponseDto> {
+    const account = await this.accountService.findById(auth.accountId);
 
     return AccountResponseDto.fromEntity(account);
   }

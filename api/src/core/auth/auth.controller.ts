@@ -10,7 +10,6 @@ import {
   Req,
   Res,
   UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -31,11 +30,9 @@ import {
 } from '@common/api';
 import { AccountStatus } from '@core/account/data';
 
-import {
-  AuthAccessGuard,
-  Public,
-  type AuthenticatedRequest,
-} from './auth-access.guard';
+import { Public } from './auth-access.guard';
+import { CurrentAuth } from './current-auth.decorator';
+import type { AccessTokenClaims } from './security/token-crypto.service';
 import { AuthCredentialsService } from './auth-credentials.service';
 import { AuthRefreshTokenService } from './auth-refresh-token.service';
 import { AuthSessionService } from './auth-session.service';
@@ -263,7 +260,6 @@ export class AuthController {
   }
 
   @Post('logout')
-  @UseGuards(AuthAccessGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiCookieAuth('access-cookie')
@@ -272,21 +268,49 @@ export class AuthController {
   @ApiEnvelopeResponse(AuthSessionResponseDto, {
     code: ApiCodeResponse.AuthLogoutSuccess,
   })
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    code: ApiCodeResponse.AuthUnauthorized,
+  })
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.FORBIDDEN,
+    code: ApiCodeResponse.AuthCsrfInvalid,
+  })
   async logout(
-    @Req() request: AuthenticatedRequest,
+    @CurrentAuth() auth: AccessTokenClaims,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthSessionResponseDto> {
-    const auth = request.auth;
-
-    if (!auth) {
-      throw new ApiException({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        code: ApiCodeResponse.AuthUnauthorized,
-      });
-    }
-
     await this.sessions.revoke(auth.sessionId);
+    this.cookies.clearAuthCookies(response);
 
+    return {
+      accountId: auth.accountId,
+      authenticated: false,
+    };
+  }
+
+  @Post('logout-all')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiCookieAuth('access-cookie')
+  @ApiHeader({ name: 'X-CSRF-Token', required: true })
+  @ApiSuccessCode(ApiCodeResponse.AuthLogoutAllSuccess)
+  @ApiEnvelopeResponse(AuthSessionResponseDto, {
+    code: ApiCodeResponse.AuthLogoutAllSuccess,
+  })
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    code: ApiCodeResponse.AuthUnauthorized,
+  })
+  @ApiErrorEnvelopeResponse({
+    status: HttpStatus.FORBIDDEN,
+    code: ApiCodeResponse.AuthCsrfInvalid,
+  })
+  async logoutAll(
+    @CurrentAuth() auth: AccessTokenClaims,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuthSessionResponseDto> {
+    await this.sessions.revokeAll(auth.accountId);
     this.cookies.clearAuthCookies(response);
 
     return {
