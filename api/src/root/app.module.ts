@@ -1,4 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { ApiModule } from '@common/api';
 import { AppConfigModule } from '@common/config';
@@ -22,12 +24,26 @@ export class AppModule {
         LoggingModule,
         ApiModule,
         DatabaseModule,
+        ThrottlerModule.forRoot([
+          {
+            name: 'global',
+            ttl: 60_000,
+            limit: 100,
+          },
+        ]),
+        HealthModule,
         AccountModule,
         AuthModule,
-        HealthModule,
       ],
       controllers: [AppController],
-      providers: [AppService, ApplicationLifecycleLogger],
+      providers: [
+        AppService,
+        ApplicationLifecycleLogger,
+        {
+          provide: APP_GUARD,
+          useClass: ThrottlerGuard,
+        },
+      ],
     };
   }
 }

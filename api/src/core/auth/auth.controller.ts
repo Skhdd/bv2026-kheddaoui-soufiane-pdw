@@ -17,6 +17,7 @@ import {
   ApiProperty,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import type { Request, Response } from 'express';
@@ -118,6 +119,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @Throttle({ global: { limit: 10, ttl: 60_000 } })
   @Public()
   @HttpCode(HttpStatus.CREATED)
   @Header('Cache-Control', 'no-store')
@@ -139,6 +141,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle({ global: { limit: 10, ttl: 60_000 } })
   @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -176,6 +179,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Throttle({ global: { limit: 30, ttl: 60_000 } })
   @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -260,6 +264,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @Throttle({ global: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiCookieAuth('access-cookie')
@@ -290,6 +295,7 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @Throttle({ global: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiCookieAuth('access-cookie')

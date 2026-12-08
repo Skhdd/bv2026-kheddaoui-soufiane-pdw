@@ -11,16 +11,27 @@ export const setupSwagger = (
     return;
   }
 
+  const prefix = envService.isProduction ? '__Host-' : '';
+
   const config = new DocumentBuilder()
     .setTitle(envService.swaggerTitle)
     .setDescription(envService.swaggerDescription)
     .setVersion(envService.swaggerVersion)
     .addCookieAuth(
-      'refresh_token',
+      `${prefix}hoos-access`,
       {
         type: 'apiKey',
         in: 'cookie',
-        description: 'Cookie de renouvellement de session',
+        description: 'Short-lived JWT access cookie.',
+      },
+      'access-cookie',
+    )
+    .addCookieAuth(
+      `${prefix}hoos-refresh`,
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        description: 'Opaque rotating refresh-token cookie.',
       },
       'refresh-cookie',
     )
