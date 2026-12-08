@@ -1,10 +1,7 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 
+import { ApiCodeResponse, ApiException } from '@common/api';
 import { AccountEntity, AccountStatus } from '@core/account/data';
 
 import { AuthIdentifierService } from './auth-identifier.service';
@@ -35,19 +32,32 @@ export class AuthCredentialsService {
     private readonly tokens: TokenCryptoService,
   ) {}
 
-  // on crée le compte avec son email et mot de passe
   async register(
     email: string,
     password: string,
-  ): Promise<{ accountId: string }> {
+  ): Promise<{
+    accountId: string;
+    email: string;
+    status: AccountStatus;
+    emailVerified: boolean;
+    createdAt: string;
+  }> {
     const normalizedEmail = email.trim().toLowerCase();
 
-    this.policy.assertValid(password);
+    if (this.policy.validate(password).length > 0) {
+      throw new ApiException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        code: ApiCodeResponse.AuthPasswordPolicyInvalid,
+      });
+    }
 
     const existing = await this.identifiers.findByEmail(normalizedEmail);
 
     if (existing) {
-      throw new ConflictException('Adresse email deja utilisee');
+      throw new ApiException({
+        statusCode: HttpStatus.CONFLICT,
+        code: ApiCodeResponse.AuthEmailAlreadyUsed,
+      });
     }
 
     const passwordHash = await this.hasher.hash(password);
@@ -61,7 +71,6 @@ export class AuthCredentialsService {
 
         await manager.save(account);
 
-        // on associe l'email au compte
         const identifier = manager.create(AuthIdentifierEntity, {
           accountId: account.id,
           type: AuthIdentifierType.Email,
@@ -72,7 +81,6 @@ export class AuthCredentialsService {
 
         await manager.save(identifier);
 
-        // on garde seulement le hash du mot de passe
         const credential = manager.create(PasswordCredentialEntity, {
           accountId: account.id,
           passwordHash,
@@ -86,7 +94,13 @@ export class AuthCredentialsService {
 
         await manager.save(credential);
 
-        return { accountId: account.id };
+        return {
+          accountId: account.id,
+          email: normalizedEmail,
+          status: account.status,
+          emailVerified: false,
+          createdAt: account.createdAt.toISOString(),
+        };
       });
     } catch (error: unknown) {
       const databaseError: unknown =
@@ -98,32 +112,44 @@ export class AuthCredentialsService {
         'code' in databaseError &&
         databaseError.code === '23505'
       ) {
-        throw new ConflictException('Adresse email deja utilisee');
+        throw new ApiException({
+          statusCode: HttpStatus.CONFLICT,
+          code: ApiCodeResponse.AuthEmailAlreadyUsed,
+        });
       }
 
       throw error;
     }
   }
 
-  // on connecte le compte si le mot de passe est bon
+  private invalidCredentials(): ApiException {
+    return new ApiException({
+      statusCode: HttpStatus.UNAUTHORIZED,
+      code: ApiCodeResponse.AuthInvalidCredentials,
+    });
+  }
+
   async login(
     email: string,
     password: string,
   ): Promise<{
+    accountId: string;
+    email: string;
     accessToken: string;
     refreshToken: string;
     csrfToken: string;
+    refreshExpiresAt: Date;
   }> {
     const identifier = await this.identifiers.findByEmail(email);
 
     if (!identifier) {
-      throw new UnauthorizedException('Identifiants invalides');
+      throw this.invalidCredentials();
     }
 
     const valid = await this.credentials.verify(identifier.accountId, password);
 
     if (!valid) {
-      throw new UnauthorizedException('Identifiants invalides');
+      throw this.invalidCredentials();
     }
 
     const account = await this.database.getRepository(AccountEntity).findOne({
@@ -134,10 +160,9 @@ export class AuthCredentialsService {
     });
 
     if (!account) {
-      throw new UnauthorizedException('Identifiants invalides');
+      throw this.invalidCredentials();
     }
 
-    // durée provisoire de la session de 7 jours
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     const { session, csrfToken } = await this.sessions.create(
@@ -157,8 +182,15 @@ export class AuthCredentialsService {
         accessVersion: session.accessVersion,
       });
 
-      return { accessToken, refreshToken, csrfToken };
-    } catch (error) {
+      return {
+        accountId: account.id,
+        email: identifier.value,
+        accessToken,
+        refreshToken,
+        csrfToken,
+        refreshExpiresAt: expiresAt,
+      };
+    } catch (error: unknown) {
       await this.sessions.revoke(session.id);
       throw error;
     }

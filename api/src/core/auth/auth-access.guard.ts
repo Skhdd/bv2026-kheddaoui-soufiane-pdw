@@ -1,14 +1,29 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
+  HttpStatus,
   Injectable,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
+import { ApiCodeResponse, ApiException } from '@common/api';
+
 import { AuthSessionService } from './auth-session.service';
-import { TokenCryptoService } from './security';
+import {
+  AuthCookieService,
+  CsrfTokenService,
+  OpaqueTokenService,
+  TokenCryptoService,
+} from './security';
 import type { AccessTokenClaims } from './security/token-crypto.service';
+
+export const PUBLIC_ROUTE = 'publicRoute';
+
+export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 
 export type AuthenticatedRequest = Request & {
   auth?: AccessTokenClaims;
@@ -17,24 +32,58 @@ export type AuthenticatedRequest = Request & {
 @Injectable()
 export class AuthAccessGuard implements CanActivate {
   constructor(
+    private readonly reflector: Reflector,
     private readonly tokens: TokenCryptoService,
     private readonly sessions: AuthSessionService,
+    private readonly cookies: AuthCookieService,
+    private readonly csrfTokens: CsrfTokenService,
+    private readonly opaqueTokens: OpaqueTokenService,
   ) {}
 
-  // on verifie le token envoyé dans la requete
+  private unauthorized(): ApiException {
+    return new ApiException({
+      statusCode: HttpStatus.UNAUTHORIZED,
+      code: ApiCodeResponse.AuthUnauthorized,
+    });
+  }
+
+  private invalidCsrf(): ApiException {
+    return new ApiException({
+      statusCode: HttpStatus.FORBIDDEN,
+      code: ApiCodeResponse.AuthCsrfInvalid,
+    });
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
-    const authorization = request.headers.authorization;
-    const token = authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
-
-    if (!token) {
-      throw new UnauthorizedException('Jeton manquant');
+    if (isPublic) {
+      return true;
     }
 
-    const claims = this.tokens.verifyAccessToken(token);
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
-    // on verifie si la session est encore valide
+    const token = this.cookies.readCookie(request, this.cookies.names.access);
+
+    if (!token) {
+      throw this.unauthorized();
+    }
+
+    let claims: AccessTokenClaims;
+
+    try {
+      claims = this.tokens.verifyAccessToken(token);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw this.unauthorized();
+      }
+
+      throw error;
+    }
+
     const session = await this.sessions.findActiveById(claims.sessionId);
 
     if (
@@ -42,7 +91,35 @@ export class AuthAccessGuard implements CanActivate {
       session.accountId !== claims.accountId ||
       session.accessVersion !== claims.accessVersion
     ) {
-      throw new UnauthorizedException('Session invalide');
+      throw this.unauthorized();
+    }
+
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
+      const csrfCookie = this.cookies.readCookie(
+        request,
+        this.cookies.names.csrf,
+      );
+
+      try {
+        this.csrfTokens.assertValid(
+          session.id,
+          csrfCookie,
+          request.header('X-CSRF-Token'),
+        );
+      } catch (error) {
+        if (error instanceof ForbiddenException) {
+          throw this.invalidCsrf();
+        }
+
+        throw error;
+      }
+
+      if (
+        !csrfCookie ||
+        this.opaqueTokens.hash(csrfCookie) !== session.csrfTokenHash
+      ) {
+        throw this.invalidCsrf();
+      }
     }
 
     request.auth = claims;

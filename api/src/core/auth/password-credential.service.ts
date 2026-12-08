@@ -8,7 +8,7 @@ import { PasswordHasherService, PasswordPolicyService } from './security';
 @Injectable()
 export class PasswordCredentialService {
   private readonly maxAttempts = 5;
-  private readonly lockDurationMs = 15 * 60 * 1000;
+  private readonly lockDurationSeconds = 15 * 60;
 
   constructor(
     @InjectRepository(PasswordCredentialEntity)
@@ -17,7 +17,6 @@ export class PasswordCredentialService {
     private readonly hasher: PasswordHasherService,
   ) {}
 
-  // on enregistre le mot de passe du compte
   async create(accountId: string, password: string): Promise<void> {
     this.policy.assertValid(password);
 
@@ -45,7 +44,6 @@ export class PasswordCredentialService {
     await this.credentials.save(credential);
   }
 
-  // on verifie le mot de passe du compte
   async verify(accountId: string, password: string): Promise<boolean> {
     const credential = await this.credentials.findOne({
       where: { accountId },
@@ -57,33 +55,51 @@ export class PasswordCredentialService {
 
     const now = new Date();
 
-    // on bloque si y a trop de tentative raté
     if (credential.lockedUntil && credential.lockedUntil > now) {
       return false;
     }
 
-    const wasLocked = credential.lockedUntil !== null;
     const valid = await this.hasher.verify(credential.passwordHash, password);
 
     if (!valid) {
-      credential.failedAttempts = wasLocked ? 1 : credential.failedAttempts + 1;
+      const nextAttempts =
+        'CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_attempts + 1 END';
 
-      if (credential.failedAttempts >= this.maxAttempts) {
-        credential.lockedUntil = new Date(now.getTime() + this.lockDurationMs);
-      }
-
-      await this.credentials.save(credential);
+      await this.credentials
+        .createQueryBuilder()
+        .update(PasswordCredentialEntity)
+        .set({
+          failedAttempts: () => nextAttempts,
+          lockedUntil: () =>
+            `CASE WHEN (${nextAttempts}) >= :maxAttempts
+             THEN CURRENT_TIMESTAMP + (CAST(:lockDurationSeconds AS integer) * INTERVAL '1 second')
+             ELSE NULL END`,
+        })
+        .where('id = :id', { id: credential.id })
+        .andWhere('disabled_at IS NULL')
+        .andWhere('(locked_until IS NULL OR locked_until <= CURRENT_TIMESTAMP)')
+        .setParameters({
+          maxAttempts: this.maxAttempts,
+          lockDurationSeconds: this.lockDurationSeconds,
+        })
+        .execute();
 
       return false;
     }
 
-    // on remet les tentative a zero si c bon
-    credential.failedAttempts = 0;
-    credential.lockedUntil = null;
-    credential.lastUsedAt = now;
+    const result = await this.credentials
+      .createQueryBuilder()
+      .update(PasswordCredentialEntity)
+      .set({
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastUsedAt: () => 'CURRENT_TIMESTAMP',
+      })
+      .where('id = :id', { id: credential.id })
+      .andWhere('disabled_at IS NULL')
+      .andWhere('(locked_until IS NULL OR locked_until <= CURRENT_TIMESTAMP)')
+      .execute();
 
-    await this.credentials.save(credential);
-
-    return true;
+    return result.affected === 1;
   }
 }

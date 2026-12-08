@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthAccessGuard } from './auth-access.guard';
@@ -13,6 +14,7 @@ import {
   AuthSessionEntity,
   PasswordCredentialEntity,
 } from './data';
+import { OriginGuard } from './origin.guard';
 import { PasswordCredentialService } from './password-credential.service';
 import {
   AuthCookieService,
@@ -46,6 +48,8 @@ import {
     PasswordHasherService,
     PasswordPolicyService,
     TokenCryptoService,
+    { provide: APP_GUARD, useClass: OriginGuard },
+    { provide: APP_GUARD, useExisting: AuthAccessGuard },
   ],
   exports: [
     AuthAccessGuard,

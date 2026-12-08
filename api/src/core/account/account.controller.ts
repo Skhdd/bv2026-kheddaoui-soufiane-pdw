@@ -1,59 +1,42 @@
-import { Controller, Get, HttpStatus, Param, Post } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Header, HttpStatus } from '@nestjs/common';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
 import {
   ApiCodeResponse,
   ApiEnvelopeResponse,
   ApiErrorEnvelopeResponse,
+  ApiSuccessCode,
 } from '@common/api';
-import { ParseUlidPipe } from '@common/database';
+import { CurrentAuth } from '@core/auth/current-auth.decorator';
+import type { AccessTokenClaims } from '@core/auth/security/token-crypto.service';
 
 import { AccountService } from './account.service';
 import { AccountResponseDto } from './dto';
 
-@ApiTags('accounts')
-@Controller('accounts')
+@ApiTags('Account')
+@Controller('account')
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Créer un compte' })
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  @ApiCookieAuth('access-cookie')
+  @ApiSuccessCode(ApiCodeResponse.AccountMeSuccess)
   @ApiEnvelopeResponse(AccountResponseDto, {
-    status: HttpStatus.CREATED,
-    code: ApiCodeResponse.CommonSuccess,
-    description: 'Compte créé',
-  })
-  async create(): Promise<AccountResponseDto> {
-    const account = await this.accountService.create();
-
-    return AccountResponseDto.fromEntity(account);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Récupérer un compte' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant ULID du compte',
-  })
-  @ApiEnvelopeResponse(AccountResponseDto, {
-    status: HttpStatus.OK,
-    code: ApiCodeResponse.CommonSuccess,
-    description: 'Compte trouvé',
+    code: ApiCodeResponse.AccountMeSuccess,
   })
   @ApiErrorEnvelopeResponse({
-    status: HttpStatus.BAD_REQUEST,
-    code: ApiCodeResponse.CommonError,
-    description: 'Identifiant invalide',
+    status: HttpStatus.UNAUTHORIZED,
+    code: ApiCodeResponse.AuthUnauthorized,
   })
   @ApiErrorEnvelopeResponse({
     status: HttpStatus.NOT_FOUND,
-    code: ApiCodeResponse.CommonError,
-    description: 'Compte introuvable',
+    code: ApiCodeResponse.AccountNotFound,
   })
-  async findOne(
-    @Param('id', ParseUlidPipe) id: string,
+  async me(
+    @CurrentAuth() auth: AccessTokenClaims,
   ): Promise<AccountResponseDto> {
-    const account = await this.accountService.findById(id);
+    const account = await this.accountService.findById(auth.accountId);
 
     return AccountResponseDto.fromEntity(account);
   }

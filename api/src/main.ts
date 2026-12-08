@@ -1,47 +1,28 @@
-import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import cookieParser from 'cookie-parser';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 
-import { setupSwagger, ValidationException } from '@common/api';
 import { EnvService } from '@common/config';
 import { AppLogger } from '@common/logging';
 import { AppModule } from '@root/app.module';
+import { configureApplication } from '@root/bootstrap/application-bootstrap';
 
-async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule.register(), {
-    bufferLogs: true,
-  });
+export const bootstrap = async (): Promise<void> => {
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.register(),
+    {
+      bufferLogs: true,
+      bodyParser: false,
+    },
+  );
 
-  app.use(cookieParser());
+  configureApplication(app);
+
   app.useLogger(app.get(Logger));
   app.flushLogs();
   app.enableShutdownHooks();
 
   const envService = app.get(EnvService);
-
-  app.setGlobalPrefix(envService.appBaseUrl, {
-    exclude: [
-      { path: 'health/live', method: RequestMethod.GET },
-      { path: 'health/ready', method: RequestMethod.GET },
-    ],
-  });
-
-  setupSwagger(app, envService);
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      forbidUnknownValues: true,
-      exceptionFactory: (errors) =>
-        ValidationException.fromClassValidatorErrors(
-          errors,
-          envService.appHttpPayloadErrorCode,
-        ),
-    }),
-  );
 
   await app.listen(envService.appPort);
 
@@ -51,6 +32,6 @@ async function bootstrap(): Promise<void> {
     event: 'application.started',
     port: envService.appPort,
   });
-}
+};
 
 void bootstrap();

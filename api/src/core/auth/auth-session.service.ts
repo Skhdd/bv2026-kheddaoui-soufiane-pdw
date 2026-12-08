@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Repository } from 'typeorm';
+import { EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
 
 import { createUlid } from '@common/database';
 
-import { AuthSessionEntity } from './data';
+import { AuthRefreshTokenEntity, AuthSessionEntity } from './data';
 import { CsrfTokenService, OpaqueTokenService } from './security';
 
 @Injectable()
@@ -16,7 +16,6 @@ export class AuthSessionService {
     private readonly opaqueTokens: OpaqueTokenService,
   ) {}
 
-  // on crée une session pour le compte
   async create(
     accountId: string,
     expiresAt: Date,
@@ -45,7 +44,6 @@ export class AuthSessionService {
     };
   }
 
-  // on cherche une session encore valide
   findActiveById(sessionId: string): Promise<AuthSessionEntity | null> {
     return this.sessions.findOne({
       where: {
@@ -56,16 +54,55 @@ export class AuthSessionService {
     });
   }
 
-  // on ferme la session
-  async revoke(sessionId: string): Promise<void> {
-    await this.sessions.update(
+  private async revokeSession(
+    manager: EntityManager,
+    sessionId: string,
+  ): Promise<void> {
+    const now = new Date();
+
+    await manager.getRepository(AuthSessionEntity).update(
       {
         id: sessionId,
         revokedAt: IsNull(),
       },
       {
-        revokedAt: new Date(),
+        revokedAt: now,
+        accessVersion: () => 'access_version + 1',
       },
     );
+
+    await manager.getRepository(AuthRefreshTokenEntity).update(
+      {
+        sessionId,
+        revokedAt: IsNull(),
+      },
+      {
+        revokedAt: now,
+      },
+    );
+  }
+
+  async revoke(sessionId: string): Promise<void> {
+    await this.sessions.manager.transaction(async (manager) => {
+      await this.revokeSession(manager, sessionId);
+    });
+  }
+
+  async revokeAll(accountId: string): Promise<void> {
+    await this.sessions.manager.transaction(async (manager) => {
+      const sessions = await manager.getRepository(AuthSessionEntity).find({
+        where: {
+          accountId,
+          revokedAt: IsNull(),
+        },
+        order: {
+          id: 'ASC',
+        },
+      });
+
+      for (const session of sessions) {
+        await this.revokeSession(manager, session.id);
+      }
+    });
   }
 }

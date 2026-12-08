@@ -211,12 +211,18 @@ export class AuthRefreshTokenService {
           },
         );
 
+        const accessVersion = session.accessVersion + 1;
+
+        await manager
+          .getRepository(AuthSessionEntity)
+          .update({ id: session.id }, { accessVersion });
+
         return {
           status: 'ok',
           token: newToken,
           sessionId: session.id,
           accountId: session.accountId,
-          accessVersion: session.accessVersion,
+          accessVersion,
         };
       },
     );
