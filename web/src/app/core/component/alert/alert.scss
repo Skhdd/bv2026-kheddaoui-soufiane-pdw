@@ -1,0 +1,32 @@
+﻿:host {
+  display: block;
+}
+
+.alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-secondary-soft);
+  color: var(--color-primary);
+}
+
+.alert--success {
+  background: var(--color-success-soft);
+  color: var(--color-primary);
+}
+
+.alert--error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}

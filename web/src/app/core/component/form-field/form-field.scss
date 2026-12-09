@@ -1,0 +1,18 @@
+﻿:host {
+  display: block;
+}
+
+.form-field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.form-field__error {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
