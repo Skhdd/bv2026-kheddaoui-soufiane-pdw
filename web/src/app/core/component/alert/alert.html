@@ -1,0 +1,12 @@
+<div
+  class="alert"
+  [class.alert--success]="variant() === 'success'"
+  [class.alert--error]="variant() === 'error'"
+  [attr.role]="variant() === 'error' ? 'alert' : 'status'"
+>
+  <span>{{ message() }}</span>
+
+  @if (dismissible()) {
+    <button type="button" aria-label="Fermer" (click)="dismissed.emit()">×</button>
+  }
+</div>
