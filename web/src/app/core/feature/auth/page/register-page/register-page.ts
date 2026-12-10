@@ -1,13 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { Alert, Button, FormField } from '@core/component';
 import { AppRoutes } from '@core/data';
 import {
   AUTH_EMAIL_MAX_LENGTH,
   REGISTER_PASSWORD_MIN_LENGTH,
   REGISTER_PASSWORD_MAX_LENGTH,
-} from '../../data/constant';
+  RegisterPayload,
+} from '../../data';
+import { AuthService } from '../../service';
 
 @Component({
   selector: 'app-register-page',
@@ -18,6 +21,7 @@ import {
 export class RegisterPage {
   protected readonly AppRoutes = AppRoutes;
   private readonly formBuilder = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
 
   protected readonly loading = signal(false);
   protected readonly formMessage = signal<string | null>(null);
@@ -38,6 +42,8 @@ export class RegisterPage {
   });
 
   submit(): void {
+    if (this.loading()) return;
+
     this.formMessage.set(null);
 
     if (this.form.invalid) {
@@ -45,7 +51,26 @@ export class RegisterPage {
       return;
     }
 
-    this.formMessage.set('Formulaire valide. Inscription API à venir.');
+    const payload: RegisterPayload = this.form.getRawValue();
+
+    this.loading.set(true);
+
+    this.auth
+      .register(payload)
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (response) => {
+          if (response.result && response.data) {
+            this.form.reset();
+            this.formMessage.set('Compte créé avec succès.');
+          } else {
+            this.formMessage.set('Inscription impossible.');
+          }
+        },
+        error: () => {
+          this.formMessage.set('Inscription impossible.');
+        },
+      });
   }
 
   emailError(): string | null {
