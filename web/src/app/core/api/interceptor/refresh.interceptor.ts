@@ -38,6 +38,7 @@ export const refreshInterceptor: HttpInterceptorFn = (request, next) => {
       ) {
         return throwError(() => error);
       }
+      const shouldRedirect = router.navigated;
 
       return auth.refreshSession().pipe(
         switchMap((refreshed) => {
@@ -46,9 +47,11 @@ export const refreshInterceptor: HttpInterceptorFn = (request, next) => {
 
             const returnUrl = router.url.startsWith(AppRoutes.AUTH) ? undefined : router.url;
 
-            void router.navigate([AppRoutes.AUTH_LOGIN], {
-              queryParams: returnUrl ? { returnUrl } : undefined,
-            });
+            if (shouldRedirect) {
+              void router.navigate([AppRoutes.AUTH_LOGIN], {
+                queryParams: returnUrl ? { returnUrl } : undefined,
+              });
+            }
 
             return throwError(() => error);
           }

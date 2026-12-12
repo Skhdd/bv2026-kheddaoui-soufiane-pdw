@@ -65,7 +65,7 @@ describe('RefreshInterceptor', () => {
         },
         {
           provide: Router,
-          useValue: { url: '/', navigate },
+          useValue: { url: '/', navigate, navigated: true },
         },
       ],
     });
