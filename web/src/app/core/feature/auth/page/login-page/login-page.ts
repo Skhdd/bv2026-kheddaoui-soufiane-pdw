@@ -1,9 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { finalize, take } from 'rxjs';
 import { Alert, Button, FormField } from '@core/component';
 import { AppRoutes } from '@core/data';
 import { AUTH_EMAIL_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH } from '../../data/constant';
+import { AuthService } from '../../service';
 
 @Component({
   selector: 'app-login-page',
@@ -13,6 +15,9 @@ import { AUTH_EMAIL_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH } from '../../data/con
 })
 export class LoginPage {
   protected readonly AppRoutes = AppRoutes;
+
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly loading = signal(false);
@@ -27,6 +32,8 @@ export class LoginPage {
   });
 
   submit(): void {
+    if (this.loading()) return;
+
     this.formMessage.set(null);
 
     if (this.form.invalid) {
@@ -34,7 +41,31 @@ export class LoginPage {
       return;
     }
 
-    this.formMessage.set('Formulaire valide. Connexion API a venir.');
+    this.loading.set(true);
+
+    this.auth
+      .login({
+        email: this.form.controls.email.value.trim(),
+        password: this.form.controls.password.value,
+      })
+      .pipe(
+        take(1),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (response) => {
+          if (!response.result || !response.data?.authenticated) {
+            this.formMessage.set('Connexion impossible.');
+            return;
+          }
+
+          this.form.reset();
+          void this.router.navigateByUrl(AppRoutes.SECURE_HOME);
+        },
+        error: () => {
+          this.formMessage.set('Connexion impossible.');
+        },
+      });
   }
 
   emailError(): string | null {

@@ -1,5 +1,18 @@
-<h1>HOOS</h1>
+<main>
+  <h1>Bienvenue dans HOOS</h1>
 
-<p>Statut API : {{ status() }}</p>
+  @if (message(); as text) {
+    <p>{{ text }}</p>
+  }
 
-<button type="button" (click)="checkApi()">Vérifier la connexion</button>
+  @if (auth.isAuthenticated()) {
+    <p>
+      Session authentifiée :
+      {{ auth.session()?.email ?? auth.session()?.accountId }}
+    </p>
+
+    <app-button [loading]="loading()" (click)="logout()"> Se déconnecter </app-button>
+  } @else {
+    <a [routerLink]="AppRoutes.AUTH_LOGIN">Se connecter</a>
+  }
+</main>
