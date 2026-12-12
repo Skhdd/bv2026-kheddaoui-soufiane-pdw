@@ -19,6 +19,7 @@ export class AuthService {
   private readonly statusState = signal(AuthStatus.Unknown);
   private readonly sessionState = signal<AuthSession | null>(null);
   private restoreInFlight$: Observable<boolean> | null = null;
+  private refreshInFlight$: Observable<boolean> | null = null;
 
   readonly status = this.statusState.asReadonly();
   readonly session = this.sessionState.asReadonly();
@@ -80,6 +81,36 @@ export class AuthService {
 
     this.restoreInFlight$ = restore$;
     return restore$;
+  }
+  refreshSession(): Observable<boolean> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    const refresh$ = this.api.post<AuthSessionDto>(API_ENDPOINTS.auth.refresh).pipe(
+      map((response) => {
+        if (!response.result || !response.data?.authenticated) {
+          this.expireSession();
+          return false;
+        }
+
+        this.setAuthenticated(response.data.accountId, this.sessionState()?.email ?? null);
+
+        return true;
+      }),
+      catchError(() => {
+        this.expireSession();
+        return of(false);
+      }),
+      finalize(() => {
+        this.refreshInFlight$ = null;
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+
+    this.refreshInFlight$ = refresh$;
+
+    return refresh$;
   }
 
   expireSession(): void {
