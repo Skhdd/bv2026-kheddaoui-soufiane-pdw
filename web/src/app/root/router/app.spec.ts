@@ -13,6 +13,7 @@ describe('App', () => {
 
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
+
     expect(fixture.componentInstance).toBeTruthy();
   });
 
@@ -20,7 +21,18 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('router-outlet')).not.toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('should mount the global loader and notifications', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('app-global-loader')).not.toBeNull();
+    expect(host.querySelector('app-notification-outlet')).not.toBeNull();
   });
 });

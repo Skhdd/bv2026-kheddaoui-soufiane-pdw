@@ -1,8 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, take } from 'rxjs';
 import { AuthService } from '@auth/service';
-import { Button } from '@core/component';
+import { Button, NotificationService } from '@core/component';
 import { AppRoutes } from '@core/data';
 
 @Component({
@@ -10,20 +10,20 @@ import { AppRoutes } from '@core/data';
   imports: [Button, RouterLink],
   templateUrl: './session-page.html',
   styleUrl: './session-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SessionPage {
   protected readonly auth = inject(AuthService);
   protected readonly AppRoutes = AppRoutes;
 
   private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly loading = signal(false);
-  protected readonly message = signal<string | null>(null);
 
   logout(): void {
     if (this.loading()) return;
 
-    this.message.set(null);
     this.loading.set(true);
 
     this.auth
@@ -37,7 +37,11 @@ export class SessionPage {
           void this.router.navigateByUrl(AppRoutes.AUTH_LOGIN);
         },
         error: () => {
-          this.message.set('La déconnexion serveur a échoué.');
+          this.notifications.error(
+            'La déconnexion serveur a échoué. Votre session locale a été fermée.',
+          );
+
+          void this.router.navigateByUrl(AppRoutes.AUTH_LOGIN);
         },
       });
   }

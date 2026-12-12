@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     public readonly validationErrors: ApiValidationError[] = [],
+    public readonly userMessage: string = 'Une erreur est survenue. Réessayez dans un instant.',
   ) {
     super(code);
     this.name = 'ApiError';

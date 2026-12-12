@@ -1,10 +1,6 @@
 <main>
   <h1>Bienvenue dans HOOS</h1>
 
-  @if (message(); as text) {
-    <p>{{ text }}</p>
-  }
-
   @if (auth.isAuthenticated()) {
     <p>
       Session authentifiée :
